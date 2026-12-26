@@ -1,0 +1,25 @@
+{
+  "name": "wt2627p20069",
+  "version": "1.0.0",
+  "description": "- `index.html` – glavna HTML stranica\r - `css/stil.css` – CSS stilovi\r - `js/` – evidencija mjerenja i povezivanje sa stranicom\r - `slike/` – slike koje koristi stranica\r - `ODLUKE-S1.md` i `ODLUKE-S2.md` – obrazloženja za spirale 1 i 2",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahakanovic1/wt2627P20069.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ahakanovic1/wt2627P20069/issues"
+  },
+  "homepage": "https://github.com/ahakanovic1/wt2627P20069#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "pug": "^3.0.4"
+  }
+}
