@@ -1,0 +1,65 @@
+[
+    {
+        "id": 1,
+        "energent": "struja",
+        "kolicina": "125.50",
+        "datum": "2026-11-03",
+        "incident": false
+    },
+    {
+        "id": 2,
+        "energent": "plin",
+        "kolicina": 35,
+        "datum": "2026-11-01",
+        "incident": false
+    },
+    {
+        "id": 3,
+        "energent": "voda",
+        "kolicina": 4.2,
+        "datum": "2026-10-28",
+        "incident": true
+    },
+    {
+        "id": 4,
+        "energent": "struja",
+        "kolicina": 98.3,
+        "datum": "2026-10-25",
+        "incident": false
+    },
+    {
+        "id": 5,
+        "energent": "plin",
+        "kolicina": 42,
+        "datum": "2026-10-20",
+        "incident": false
+    },
+    {
+        "id": 6,
+        "energent": "voda",
+        "kolicina": 5.1,
+        "datum": "2026-10-15",
+        "incident": false
+    },
+    {
+        "id": 7,
+        "energent": "struja",
+        "kolicina": 110.75,
+        "datum": "2026-10-12",
+        "incident": false
+    },
+    {
+        "id": 8,
+        "energent": "plin",
+        "kolicina": 38.5,
+        "datum": "2026-10-08",
+        "incident": false
+    },
+    {
+        "id": 9,
+        "energent": "struja",
+        "kolicina": 142,
+        "datum": "2026-10-03",
+        "incident": true
+    }
+]
