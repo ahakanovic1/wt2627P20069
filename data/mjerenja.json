@@ -61,5 +61,12 @@
         "kolicina": 142,
         "datum": "2026-10-03",
         "incident": true
+    },
+    {
+        "id": 10,
+        "energent": "plin",
+        "kolicina": 12.5,
+        "datum": "2026-12-26",
+        "incident": false
     }
 ]
