@@ -17,6 +17,15 @@ const {
     otkljucajMjerenje
 } = require("./lib/zakljucavanja");
 
+const {
+    jedinice,
+    naziviEnergenata,
+    formatirajBroj,
+    formatirajDatum,
+    izracunajEmisiju,
+    generisiIzvjestaj
+}=require("./lib/analitika")
+
 const app = express();
 const PORT = 3000;
 //SERVER NIKADA NE TREBA PRETPOSTAVITI DA SU PRIMLJENI PODACI ISPRAVNI VEC TREBA RADITI NJIHOVU VALIDACIJU
@@ -420,6 +429,72 @@ app.delete("/api/mjerenja/:id", async (req, res, next) => {
             message: "Mjerenje je uspjesno obrisano!"
         });
 
+    }catch(greska){
+
+        next(greska);
+    }
+});
+
+//GET-zahtjev odmah renderuje glavnu stranicu index.pug
+app.get("/", async(req, res, next) => {
+
+    try{
+
+        const mjerenja = await dajMjerenja();
+
+        res.render("index", {
+
+            naslovStranice: "EcoTrack",
+
+            stranica: "pocetna",
+
+            godina: new Date().getFullYear(),
+
+            mjerenja,
+
+            jedinice,
+
+            naziviEnergenata,
+
+            formatirajBroj,
+
+            formatirajDatum,
+
+            izracunajEmisiju
+        });
+    }catch(greska){
+
+        next(greska);
+    }
+});
+
+//GET - Serverski generisan statisticki izvjestaj
+app.get("/izvjestaj", async (req, res, next) => {
+
+    try{
+
+        const mjerenja = await dajMjerenja();
+
+        const izvjestaj = generisiIzvjestaj(mjerenja);
+
+        res.render("izvjestaj", {
+
+            naslovStranice: "EcoTrack - Izvještaj",
+
+            stranica: "izvjestaj",
+
+            izvjestaj,
+
+            jedinice,
+
+            naziviEnergenata,
+
+            formatirajBroj,
+
+            formatirajDatum,
+
+            izracunajEmisiju
+        });
     }catch(greska){
 
         next(greska);

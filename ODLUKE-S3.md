@@ -27,3 +27,61 @@ get(1)	Vraća vlasnika mjerenja 1
 has(1)	Provjerava postoji li zaključavanje mjerenja 1
 delete(1)	Uklanja zaključavanje mjerenja 1
 size	Vraća ukupan broj zaključavanja
+
+PUT I DELETE mogu se izvrsiti samo ako je mjerenej prethodno zakljucao korisnik koji salje zahtjev
+Ako mjerenj nije zakljucano ili ga je zakljucao drugi korisnik, vracamo status 409 CONFLICt
+Prilikom azuriranja podaci moraju proci serversku validaciju
+Nakon uspjesnog azuiranja ili brisanja mjerenje se automatksi otkljucava
+sve izmjene morjau koristiti atomski upis
+
+Redoslijed izvršavanja unutar zajedničkog reda
+1. Čitanje JSON datoteke
+2. Provjera postojanja i vlasništva zaključavanja
+3. Validacija i izmjena niza
+4. Atomski upis na disk
+5. Automatsko otključavanje
+6. Prelazak na sljedeću operaciju iz reda
+
+
+Moramo samo provjeriti:
+1. Postoji li mjerenje.
+2. Je li ga zaključao odgovarajući korisnik.
+3. Je li brisanje uspješno pohranjeno na disk.
+4. Je li pripadajuće zaključavanje uklonjeno iz RAM-a.
+
+Ovim provjeravamo je li objekat greške kreiran pomoću naše klase ApiGreska.
+Vrsta greške	Primjer	Rezultat
+ApiGreska	Korisnik nije vlasnik zaključavanja	409
+ApiGreska	Nevalidna količina	400
+ApiGreska	Mjerenje ne postoji	404
+Greška JSON parsera	Pogrešna JSON sintaksa	400
+Neočekivana greška	Nije moguće upisati datoteku	500
+Na ovaj način server neće pogrešno vratiti status 500 kada korisnik pošalje nevalidno mjerenje.
+
+ZASTITA OD XSS kroistimo operator = koji escapuje unos u pug tako da se zlonamjerni html cita kao tekst a ne kao hatml dokument !=(ne escapuje)
+
+XSS zaštita u Pugu
+Ovo je veoma važno za odbranu Spirale 3 i pitanje broj 4 iz ODLUKE-S3.md.
+
+Uporedimo:
+p= korisnickiUnos
+
+
+i:
+p!= korisnickiUnos
+
+
+Sintaksa	Ponašanje
+=	HTML escaping uključen
+!=	Ispis bez HTML escapinga
+Ako korisnik unese:
+<img src=x onerror="alert(1)">
+
+
+Pug će korištenjem operatora = specijalne HTML karaktere pravilno escapovati, tako da se sadržaj prikaže kao tekst umjesto da se interpretira kao HTML element.
+
+Zato u našim predlošcima koristimo:
+td= naziviEnergenata[mjerenje.energent]
+
+
+i druge oblike sigurnog ispisa, a ne operator != za korisničke podatke.

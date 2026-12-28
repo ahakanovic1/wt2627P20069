@@ -1,0 +1,58 @@
+doctype html 
+html(lang = "bs")
+
+    head 
+        meta(charset="UTF-8")
+        meta(name="viewport" content="width=device-width, initial-scale=1.0")
+        title= naslovStranice 
+        link(rel="stylesheet" href="/css/stil.css")
+
+    body 
+
+        header.site-header 
+
+            h1.logo 
+                img(src="/slike/ecotrack-logo.png" alt="")
+                | EcoTrack 
+
+            nav.main-nav(aria-label="Glavna navigacija")
+                ul 
+                    li 
+                        a(href="/#pocetna" aria-current=(stranica === "pocetna" ? "page" : null)) Početna 
+                    li 
+                        a(href="/#statistika") Statistika 
+                    li 
+                        a(href="#mjerenje") Unos mjerenja 
+                    li 
+                        a(href="/#historija") Historija 
+                    li 
+                        a(href="/#savjeti") Savjeti 
+                    li
+                        if stranica === "izvjestaj"
+                            a(href="/izvjestaj" aria-current="page") Izvještaj
+                        else
+                            a(href="/izvjestaj") Izvještaj
+            nav.profile-menu(aria-label="korisnički meni")
+
+                input#profile-toggle.profile-toggle.sr-only(type="checkbox")
+
+                label.profile-trigger(for="profile-toggle")
+                    span.profile-avatar(aria-hidden="true") K 
+                    span.profile-name Korisnik 
+                    span.profiel-arrow(aria-hidden="true") ▾
+                    span.sr-only - korisnički meni 
+
+                ul.profile-dropdown 
+                    li 
+                        a(href="/#profil") Moj profil 
+                    li 
+                        a(href="/#postavke") Postavke 
+                    li 
+                        a(href="/#odjava") Odjava 
+
+        block content //content koji ce se dinamicki ubaciti u zavisnosti od toga koju smo stranicu odabrali
+
+        footer.site-footer 
+            p EcoTrack · Web tehnologije 2026/27
+        
+        block scripts

@@ -1,0 +1,210 @@
+extends layout
+
+block content
+
+    //- Preuzimanje rezultata serverske analitike
+    - const statistika = izvjestaj.statistikaPoEnergentu ?? izvjestaj.statistika
+    - const sortiranaMjerenja = izvjestaj.sortiranaMjerenja ?? izvjestaj.mjerenja
+
+    main.main-content.report-page
+
+        header.dashboard-heading
+
+            h2 Statistički izvještaj
+
+            p Pregled potrošnje energenata, emisije CO₂ i evidentiranih anomalija.
+
+
+        //- KARTICE SA OSNOVNIM STATISTIČKIM PODACIMA
+
+        section.statistics-section
+
+            article.stat-card.co2
+
+                span.stat-icon(aria-hidden="true") ☁
+
+                h3 Ukupna emisija CO₂
+
+                p= formatirajBroj(izvjestaj.ukupnaEmisija) + " kg CO₂"
+
+                small Ukupna evidentirana emisija
+
+
+            article.stat-card.status
+
+                span.stat-icon(aria-hidden="true") !
+
+                h3 Broj incidenata
+
+                p= izvjestaj.brojIncidenata
+
+                small Ukupan broj zabilježenih incidenata
+
+
+        //- STATISTIKA PO ENERGENTIMA
+
+        section.history-section.report-section
+
+            header.section-header
+
+                h2 Statistika po energentima
+
+                p Analiza evidentirane potrošnje za svaki energent.
+
+            .table-container
+
+                table
+
+                    caption Statistički pregled energenata
+
+                    thead
+
+                        tr
+
+                            th(scope="col") Energent
+                            th(scope="col") Broj mjerenja
+                            th(scope="col") Ukupno
+                            th(scope="col") Prosjek
+                            th(scope="col") Minimum
+                            th(scope="col") Maksimum
+
+                    tbody
+
+                        each podaci, kljuc in statistika
+
+                            - const energent = podaci.energent ?? kljuc
+                            - const jedinica = jedinice[energent]
+
+                            tr
+
+                                td= naziviEnergenata[energent]
+
+                                td= podaci.broj
+
+                                td= formatirajBroj(podaci.ukupno) + " " + jedinica
+
+                                td= formatirajBroj(podaci.prosjek) + " " + jedinica
+
+                                td= formatirajBroj(podaci.min) + " " + jedinica
+
+                                td= formatirajBroj(podaci.max) + " " + jedinica
+
+
+        //- DETEKTOVANE ANOMALIJE
+
+        section.history-section.report-section
+
+            header.section-header
+
+                h2 Detektovane anomalije
+
+                p Mjerenja sa incidentima ili neuobičajeno visokom potrošnjom.
+
+            if izvjestaj.anomalije.length === 0
+
+                p Nisu detektovane anomalije.
+
+            else
+
+                .table-container
+
+                    table
+
+                        caption Pregled anomalija
+
+                        thead
+
+                            tr
+
+                                th(scope="col") ID
+                                th(scope="col") Datum
+                                th(scope="col") Energent
+                                th(scope="col") Količina
+                                th(scope="col") Razlog
+
+                        tbody
+
+                            each anomalija in izvjestaj.anomalije
+
+                                - const mjerenje = anomalija.mjerenje ?? anomalija
+
+                                tr(data-id=mjerenje.id)
+
+                                    td= mjerenje.id
+
+                                    td= formatirajDatum(mjerenje.datum)
+
+                                    td= naziviEnergenata[mjerenje.energent]
+
+                                    td= formatirajBroj(mjerenje.kolicina) + " " + jedinice[mjerenje.energent]
+
+                                    td
+
+                                        if mjerenje.incident
+
+                                            span.status-badge.incident Evidentiran incident
+
+                                        else
+
+                                            span.status-badge.incident Potrošnja veća od trostrukog prosjeka
+
+
+        //- HISTORIJA MJERENJA SA VERTIKALNIM SCROLLOM
+
+        section.history-section.report-section
+
+            header.section-header
+
+                h2 Historija mjerenja
+
+                p Mjerenja sortirana od najnovijeg prema najstarijem.
+
+            if sortiranaMjerenja.length === 0
+
+                p Trenutno nema evidentiranih mjerenja.
+
+            else
+
+                .table-container.report-history-scroll(
+                    role="region"
+                    aria-label="Historija mjerenja"
+                    tabindex="0"
+                )
+
+                    table
+
+                        caption Hronološki pregled mjerenja
+
+                        thead
+
+                            tr
+
+                                th(scope="col") Datum
+                                th(scope="col") Energent
+                                th(scope="col") Količina
+                                th(scope="col") Emisija CO₂
+                                th(scope="col") Status
+
+                        tbody
+
+                            each mjerenje in sortiranaMjerenja
+
+                                tr(data-id=mjerenje.id)
+
+                                    td= formatirajDatum(mjerenje.datum)
+
+                                    td= naziviEnergenata[mjerenje.energent]
+
+                                    td= formatirajBroj(mjerenje.kolicina) + " " + jedinice[mjerenje.energent]
+
+                                    td= formatirajBroj(izracunajEmisiju(mjerenje)) + " kg"
+
+                                    td
+
+                                        if mjerenje.incident
+
+                                            span.status-badge.incident Incident
+
+                                        else
+
+                                            span.status-badge.normal Normalno

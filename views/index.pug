@@ -1,0 +1,267 @@
+extends layout
+
+block content
+
+    main#pocetna.main-content
+
+        header.dashboard-heading
+            h2 Pregled potrošnje i mjerenja
+            p Prati emisiju CO₂, uštedu energije i status svog postrojenja.
+
+
+        section#statistika.statistics-section(aria-label="Pregled statističkih podataka")
+
+            article.stat-card.co2
+                span.stat-icon(aria-hidden="true") ☁
+                h3 Ukupna emisija CO₂
+                p(data-testid="kartica-emisija") —
+                small Ukupna evidentirana emisija
+
+            article.stat-card.energy
+                span.stat-icon(aria-hidden="true") 🌿
+                h3 Ušteda energije
+                p(data-testid="kartica-usteda") —
+                small U odnosu na prethodni period
+
+            article.stat-card.status
+                span.stat-icon(aria-hidden="true") ✓
+                h3 Status Fabrike
+                p(data-testid="kartica-status") —
+                small(data-testid="status-opis") —
+
+
+        //- Forma za unos mjerenja
+
+        section#mjerenje.measurement-section(aria-labelledby="measurement-title")
+
+            header.section-header
+                h2#measurement-title Unos novog mjerenja
+                p Evidentiraj svoju potrošnju energenata i prati svoj ekološki otisak.
+
+            form(action="#" method="get" data-testid="forma")
+
+                fieldset
+
+                    legend Podaci o mjerenju
+
+                    p.required-note
+                        span(aria-hidden="true") *
+                        |  Polja označena zvjezdicom su obavezna.
+
+                    label(for="energent")
+                        | Odaberi energent
+                        span.required-mark(aria-hidden="true") *
+                        span.sr-only (obavezno)
+
+                    select#energent(
+                        name="energent"
+                        data-testid="energent"
+                        required
+                        aria-describedby="energent-hint"
+                    )
+                        option(value="") Odaberi energent
+                        option(value="struja") Struja
+                        option(value="plin") Plin
+                        option(value="voda") Voda
+
+                    small#energent-hint.field-hint Odaberite jedan od ponuđenih energenata.
+
+
+                    label(for="kolicina")
+                        | Količina potrošnje
+                        span.required-mark(aria-hidden="true") *
+                        span.sr-only (obavezno)
+
+                    input#kolicina(
+                        type="number"
+                        name="kolicina"
+                        data-testid="kolicina"
+                        min="0.01"
+                        max="999999.99"
+                        step="0.01"
+                        inputmode="decimal"
+                        placeholder="Npr. 123.45"
+                        required
+                        aria-describedby="kolicina-hint"
+                    )
+
+                    small#kolicina-hint.field-hint Pozitivan broj, najviše dvije decimale.
+
+
+                    label(for="datum")
+                        | Datum očitanja
+                        span.required-mark(aria-hidden="true") *
+                        span.sr-only (obavezno)
+
+                    input#datum(
+                        type="date"
+                        name="datum"
+                        data-testid="datum"
+                        min=(godina + "-01-01")
+                        max=(godina + "-12-31")
+                        required
+                        aria-describedby="datum-hint datum-prikaz"
+                    )
+
+                    small#datum-hint.field-hint= "Dozvoljen je samo datum u " + godina + ". godini."
+
+                    small#datum-prikaz.date-preview(aria-live="polite")
+
+
+                    label.incident-label(for="incident")
+                        input#incident(
+                            type="checkbox"
+                            name="incident"
+                            data-testid="incident"
+                        )
+                        |  Hitna intervencija / Incident
+
+                    button.submit-button(type="submit" data-testid="submit") Sačuvaj mjerenje
+
+
+            div#poruke(
+                data-testid="poruke"
+                role="status"
+                aria-live="polite"
+            )
+
+
+        //- Historija mjerenja
+
+        section#historija.history-section(aria-labelledby="history-title")
+
+            header.section-header
+                h2#history-title Historija mjerenja
+                p Pregled prethodno evidentirane potrošnje.
+
+            div.table-container(
+                role="region"
+                aria-label="Tabela historije mjerenja (može se pomjerati)"
+                tabindex="0"
+            )
+
+                table(data-testid="tabela")
+
+                    caption Historija potrošnje energenata i emisije CO₂
+
+                    thead
+                        tr
+                            th(scope="col") Datum
+                            th(scope="col") Energent
+                            th(scope="col") Količina
+                            th(scope="col") Emisija CO₂
+                            th(scope="col") Incident
+                            th(scope="col") Akcije
+
+                    tbody
+
+                        each mjerenje in mjerenja
+
+                            tr(data-id=mjerenje.id)
+
+                                td(data-column="datum")
+                                    time(datetime=mjerenje.datum)= formatirajDatum(mjerenje.datum)
+
+                                td(data-column="energent")= naziviEnergenata[mjerenje.energent]
+
+                                td(data-column="kolicina")= formatirajBroj(mjerenje.kolicina) + " " + jedinice[mjerenje.energent]
+
+                                td(data-column="emisija")= formatirajBroj(izracunajEmisiju(mjerenje)) + " kg"
+
+                                td(data-column="incident")
+
+                                    label.status-badge(class=(mjerenje.incident ? "incident" : "normal"))
+
+                                        input.sr-only(
+                                            type="checkbox"
+                                            checked=mjerenje.incident
+                                            disabled
+                                        )
+
+                                        = mjerenje.incident ? "Incident" : "Normalno"
+
+                                td
+                                    button.delete-button(type="button" aria-label="Obriši mjerenje") Obriši
+
+
+        //- Bočna traka
+
+        aside#savjeti.eco-sidebar(aria-label="Dodatne informacije i ekološki savjeti")
+
+            section.quick-overview(aria-labelledby="quick-overview-title")
+
+                h2#quick-overview-title
+                    span.sidebar-icon
+                        img(src="/slike/zelena-munja.png" alt="")
+                    | Brzi pregled
+
+                ul.overview-list
+
+                    li.overview-item
+                        span.overview-icon
+                            img(src="/slike/zeleni-papiri.png" alt="")
+                        span.overview-label Ukupno mjerenja
+                        strong(data-testid="pregled-broj-mjerenja") —
+
+                    li.overview-item
+                        span.overview-icon
+                            svg(viewBox="0 0 24 24" aria-hidden="true" focusable="false")
+                                rect(x="4" y="6" width="16" height="14" rx="2")
+                                path(d="M8 3.75v4M16 3.75v4M4 10h16M8 13.5h2M14 13.5h2M8 17h2")
+
+                        span.overview-label Datum posljednjeg mjerenja
+                        strong(data-testid="pregled-zadnje-mjerenje") —
+
+
+            section.eco-tip(aria-labelledby="analiza-title")
+
+                h2#analiza-title
+                    span.sidebar-icon.analysis-icon(aria-hidden="true")
+                        svg(viewBox="0 0 24 24" focusable="false")
+                            path(d="M4 20h16M6 17v-5h3v5M11 17V7h3v10M16 17V4h3v13")
+                    | Analiza Sezonalnosti
+
+                p Mjesec s najvećim prosjekom potrošnje po energentu.
+
+                label(for="analiza-energent") Odaberi energent
+
+                select#analiza-energent(
+                    data-testid="analiza-energent"
+                    aria-describedby="analiza-rezultat"
+                )
+                    option(value="") Izaberi energent
+                    option(value="struja") Struja
+                    option(value="plin") Plin
+                    option(value="voda") Voda
+
+                div#analiza-rezultat.analysis-result(
+                    data-testid="analiza-rezultat"
+                    aria-live="polite"
+                ) Odaberite energent za prikaz analize potrošnje.
+
+
+            section.eco-goal(aria-labelledby="eco-goal-title")
+
+                h2#eco-goal-title
+                    span.sidebar-icon
+                        img(src="/slike/zastavica-cilj.png" alt="")
+                    | Tvoj ekološki cilj
+
+                p.goal-description Smanjiti emisiju CO₂ za 25% u odnosu na prethodni period.
+
+                progress.goal-progress(
+                    data-testid="cilj-napredak"
+                    value="0"
+                    max="100"
+                    aria-label="Napredak prema ekološkom cilju"
+                ) 0%
+
+                p.goal-progress-label
+                    span Ostvareni napredak
+                    strong(data-testid="cilj-napredak-tekst") —
+
+
+block scripts
+
+    script(defer src="/js/Evidencija.js")
+    script(type="module" src="/js/app.js")

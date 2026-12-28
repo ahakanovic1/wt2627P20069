@@ -1094,3 +1094,120 @@ tr.--new {
 .delete-button:hover {
     background-color: #b02a37;
 }
+
+/*
+   SPIRALA 3 - STRANICA IZVJEŠTAJA
+*/
+
+/* Zaseban raspored stranice izvještaja */
+
+.main-content.report-page {
+    display: grid;
+
+    grid-template-columns: minmax(0, 1fr);
+
+    align-items: start;
+
+    width: min(calc(100% - 2 * var(--gutter)), 72rem);
+
+    margin: var(--space-2xl) auto;
+
+    gap: var(--space-lg);
+}
+
+/* Svaka sekcija zauzima punu širinu izvještaja */
+
+.report-page > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+/* Raspored dvije statističke kartice */
+
+.report-page .statistics-section {
+
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, 18rem), 1fr)
+    );
+
+    gap: var(--space-lg);
+
+    align-items: stretch;
+}
+
+/* Kartice više nemaju nepotrebno veliku visinu */
+
+.report-page .stat-card {
+
+    min-height: 0;
+
+    padding: var(--space-lg);
+}
+
+/* Tabele izvještaja */
+
+.report-page .report-section {
+
+    min-width: 0;
+
+    width: 100%;
+
+    padding: var(--space-lg);
+}
+
+/* Uklanjanje nepotrebnog vertikalnog scrolla */
+
+.report-page .table-container {
+
+    max-height: none;
+
+    overflow-x: auto;
+}
+
+/* Tabele koriste raspoloživu širinu */
+
+.report-page table {
+
+    width: 100%;
+
+    min-width: 40rem;
+}
+
+/* Prilagodba manjim ekranima */
+
+@media (max-width: 36rem) {
+
+    .main-content.report-page {
+        gap: var(--space-md);
+    }
+
+    .report-page .report-section {
+        padding: var(--space-md);
+    }
+
+}
+
+/*
+    SPIRALA 3 - SCROLL HISTORIJE MJERENJA
+*/
+
+.report-page .report-history-scroll {
+
+    max-height: 36rem;
+
+    overflow-y: auto;
+
+    overflow-x: auto;
+}
+
+/* Fiksirano zaglavlje prilikom skrolanja */
+
+.report-page .report-history-scroll thead th {
+
+    position: sticky;
+
+    top: 0;
+
+    z-index: 1;
+}
