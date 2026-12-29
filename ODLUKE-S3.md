@@ -85,3 +85,16 @@ td= naziviEnergenata[mjerenje.energent]
 
 
 i druge oblike sigurnog ispisa, a ne operator != za korisničke podatke.
+
+Namjerno smo zadržali podjelu odgovornosti iz Spirale 2.
+- Pug generiše početnu tabelu.
+- Evidencija.js učitava mjerenja iz tabele i izvršava proračune.
+- app.js ažurira sadržaj kartica koristeći textContent.
+
+Zašto imamo zajedničku metodu posaljiZahtjev()?
+Svih šest javnih metoda koristi gotovo identičnu logiku:
+1. Formiranje HTTP zahtjeva.
+2. Dodavanje tijela ako postoji.
+3. Slanje zahtjeva.
+4. Čitanje odgovora.
+5. Pozivanje callback funkcije.

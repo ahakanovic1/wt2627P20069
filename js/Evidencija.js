@@ -388,68 +388,118 @@ function Evidencija(tabelaRef, opcije = {}) {
         return red;
     }
 
-    // 13. Učitavanje početnih mjerenja iz tabele
-    function ucitajPocetnaMjerenja() {
-        const redovi = tabelaRef.tBodies[0]?.rows;
+// 13. Učitavanje početnih mjerenja iz tabele
+function ucitajPocetnaMjerenja() {
 
-        if (!redovi) {
-            return;
-        }
+    const redovi = tabelaRef.tBodies[0]?.rows;
 
-        for (const red of redovi) {
-            const energentCelija = dohvatiCeliju(red, "energent");
-            const kolicinaCelija = dohvatiCeliju(red, "kolicina");
-            const datumCelija = dohvatiCeliju(red, "datum");
-            const incidentCelija = dohvatiCeliju(red, "incident");
-
-            // Ako nedostaje neka obavezna ćelija, preskačemo red
-            if (
-                !energentCelija ||
-                !kolicinaCelija ||
-                !datumCelija ||
-                !incidentCelija
-            ) {
-                continue;
-            }
-
-            const energent = energentCelija.textContent
-                .trim()
-                .toLowerCase();
-
-            const kolicina = parsirajKolicinu(
-                kolicinaCelija.textContent
-            );
-
-            const datumTekst =
-                datumCelija.querySelector("time")?.getAttribute("datetime") ||
-                datumCelija.textContent;
-
-            const datum = parsirajDatum(datumTekst);
-
-            const incident = parsirajIncident(incidentCelija);
-
-            // Neispravna mjerenja se ne učitavaju
-            if (
-                !["struja", "plin", "voda"].includes(energent) ||
-                kolicina === null ||
-                datum === null
-            ) {
-                continue;
-            }
-
-            const id = sljedeciId++;
-
-            red.dataset.id = id;
-
-            mjerenja.push({
-                id,
-                energent,
-                kolicina,
-                datum,
-                incident
-            });
-        }
+    if (!redovi) {
+        return;
     }
+
+    // Prikupljamo sve postojece validne ID-eve iz HTML tabele
+    const rezervisaniId = new Set(
+        Array.from(
+            redovi,
+            red => Number(red.dataset.id)
+        ).filter(
+            id => Number.isSafeInteger(id) && id > 0
+        )
+    );
+
+    // Evidencija vec iskoristenih identifikatora
+    const iskoristeniId = new Set();
+
+    for (const red of redovi) {
+
+        const energentCelija = dohvatiCeliju(red, "energent");
+        const kolicinaCelija = dohvatiCeliju(red, "kolicina");
+        const datumCelija = dohvatiCeliju(red, "datum");
+        const incidentCelija = dohvatiCeliju(red, "incident");
+
+        // Ako nedostaje neka obavezna ćelija, preskačemo red
+        if (
+            !energentCelija ||
+            !kolicinaCelija ||
+            !datumCelija ||
+            !incidentCelija
+        ) {
+            continue;
+        }
+
+        const energent = energentCelija.textContent
+            .trim()
+            .toLowerCase();
+
+        const kolicina = parsirajKolicinu(
+            kolicinaCelija.textContent
+        );
+
+        const datumTekst =
+            datumCelija.querySelector("time")?.getAttribute("datetime") ||
+            datumCelija.textContent;
+
+        const datum = parsirajDatum(datumTekst);
+
+        const incident = parsirajIncident(incidentCelija);
+
+        // Neispravna mjerenja se ne učitavaju
+        if (
+            !["struja", "plin", "voda"].includes(energent) ||
+            kolicina === null ||
+            datum === null
+        ) {
+            continue;
+        }
+
+        // Preuzimamo postojeci serverski identifikator iz HTML reda
+        const postojeciId = Number(red.dataset.id);
+
+        let id;
+
+        // Ako je postojeci ID validan i nije vec iskoristen,
+        // zadrzavamo identifikator koji je generisao backend
+        if (
+            Number.isSafeInteger(postojeciId) &&
+            postojeciId > 0 &&
+            !iskoristeniId.has(postojeciId)
+        ) {
+
+            id = postojeciId;
+
+        } else {
+
+            // Podrska za Spiralu 2 i tabele bez definisanih ID-eva
+            // Trazimo prvi slobodan identifikator
+            while (
+                rezervisaniId.has(sljedeciId) ||
+                iskoristeniId.has(sljedeciId)
+            ) {
+
+                sljedeciId++;
+            }
+
+            id = sljedeciId;
+        }
+
+        // Evidentiramo da je identifikator sada iskoristen
+        iskoristeniId.add(id);
+
+        // Odrzavamo lokalni brojac zbog kompatibilnosti sa Spiralom 2
+        sljedeciId = Math.max(sljedeciId, id + 1);
+
+        // Sinhronizujemo identifikator HTML reda i internog objekta
+        red.dataset.id = id;
+
+        mjerenja.push({
+            id,
+            energent,
+            kolicina,
+            datum,
+            incident
+        });
+    }
+}
 
     // Učitavanje početnih mjerenja prilikom kreiranja modula
     ucitajPocetnaMjerenja();
@@ -518,54 +568,109 @@ function Evidencija(tabelaRef, opcije = {}) {
         },
 
         // Dodavanje novog mjerenja
-        dodajMjerenje(obj) {
-            const rezultat = validirajMjerenje(obj);
+            // Dodavanje novog mjerenja
+dodajMjerenje(obj, serverskiId = undefined) {
 
-            if (!rezultat.uspjesno) {
-                return {
-                    uspjesno: false,
-                    greske: rezultat.greske
-                };
-            }
+    const rezultat = validirajMjerenje(obj);
 
-            const tbody = tabelaRef.tBodies[0];
+    if (!rezultat.uspjesno) {
 
-            if (!tbody) {
-                return {
-                    uspjesno: false,
-                    greske: [{
-                        polje: "tabela",
-                        poruka: "Tabela nema tbody element."
-                    }]
-                };
-            }
+        return {
+            uspjesno: false,
+            greske: rezultat.greske
+        };
+    }
 
-            const novoMjerenje = {
-                id: sljedeciId,
-                ...rezultat.mjerenje
-            };
 
-            try {
-                const red = kreirajRed(novoMjerenje);
-                tbody.appendChild(red);
-            } catch (greska) {
-                return {
-                    uspjesno: false,
-                    greske: [{
-                        polje: "tabela",
-                        poruka: "Novi red nije moguće dodati u tabelu."
-                    }]
-                };
-            }
+    const tbody = tabelaRef.tBodies[0];
 
-            mjerenja.push(novoMjerenje);
-            sljedeciId++;
+    if (!tbody) {
 
-            return {
-                uspjesno: true,
-                greske: []
-            };
-        },
+        return {
+            uspjesno: false,
+            greske: [{
+                polje: "tabela",
+                poruka: "Tabela nema tbody element."
+            }]
+        };
+    }
+
+
+    // Ako server nije proslijedio ID,
+    // koristimo originalnu logiku Spirale 2
+    const id = serverskiId === undefined
+        ? sljedeciId
+        : serverskiId;
+
+
+    // Provjera validnosti identifikatora
+    if (!Number.isSafeInteger(id) || id <= 0) {
+
+        return {
+            uspjesno: false,
+            greske: [{
+                polje: "id",
+                poruka: "Identifikator mora biti pozitivan cijeli broj."
+            }]
+        };
+    }
+
+
+    // Provjera da mjerenje sa istim ID-em ne postoji
+    if (mjerenja.some(mjerenje => mjerenje.id === id)) {
+
+        return {
+            uspjesno: false,
+            greske: [{
+                polje: "id",
+                poruka: "Mjerenje sa ovim identifikatorom vec postoji."
+            }]
+        };
+    }
+
+
+    const novoMjerenje = {
+
+        id,
+
+        ...rezultat.mjerenje
+    };
+
+
+    try {
+
+        const red = kreirajRed(novoMjerenje);
+
+        tbody.appendChild(red);
+
+    } catch (greska) {
+
+        return {
+            uspjesno: false,
+            greske: [{
+                polje: "tabela",
+                poruka: "Novi red nije moguce dodati u tabelu."
+            }]
+        };
+    }
+
+
+    // Interni niz mijenjamo tek nakon uspjesnog kreiranja reda
+    mjerenja.push(novoMjerenje);
+
+
+    // Odrzavanje kompatibilnosti sa lokalnim ID-evima
+    sljedeciId = Math.max(
+        sljedeciId,
+        id + 1
+    );
+
+
+    return {
+        uspjesno: true,
+        greske: []
+    };
+},
 
         // Uklanjanje mjerenja
         ukloniMjerenje(id) {
