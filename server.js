@@ -127,8 +127,8 @@ app.get("/api/mjerenja/:id", async(req, res, next) =>{
             : undefined;
 
         if(!mjerenje){
-
-            return res.status(400).json({
+            
+            return res.status(404).json({
                 message: "Mjerenje ne postoji!"
             });
         }
