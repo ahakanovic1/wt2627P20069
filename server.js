@@ -501,38 +501,45 @@ app.get("/izvjestaj", async (req, res, next) => {
     }
 });
 
-//Obrada serverskih gresaka mjesto na koje prelazimo u slucaju greske odnosno pozivom next(greska) preskace se ostatak middleware
+// Obrada serverskih gresaka, mjesto na koje prelazimo
+// pozivom next(greska), pri cemu se preskace obicni middleware
 app.use((greska, req, res, next) => {
 
     // Expressu prepustamo obradu ako je odgovor vec zapocet
-    if(res.headersSent) {
+    if (res.headersSent) {
         return next(greska);
     }
 
-    //Ocekivane API greske
-    if(greska instanceof ApiGreska) {
+    // Neispravan JSON u tijelu HTTP zahtjeva
+    if (
+        greska.type === "entity.parse.failed" ||
+        (
+            greska instanceof SyntaxError &&
+            (greska.status === 400 || greska.statusCode === 400)
+        )
+    ) {
+
+        return res.status(400).json({
+            greske: [{
+                polje: "obj",
+                poruka: "Neispravan JSON zahtjev."
+            }]
+        });
+    }
+
+    // Ocekivane API greske
+    if (greska instanceof ApiGreska) {
 
         return res.status(greska.status).json(
             greska.odgovor
         );
     }
 
-    //neispravan JSON u tijelu HTTP zahtjeva
-    if(greska.type === "entity.parse.faile") {
-
-        return res.status(400).json({
-            greske: [{
-                polje: "obj",
-                poruka: "Neispravan JSOn zahtjev."
-            }]
-        });
-    }
-
-    //Neocekivane serverske greske
+    // Neocekivane serverske greske
     console.error(greska);
 
-    res.status(500).json({
-        message: "Doslo je od greske na serveru!"
+    return res.status(500).json({
+        message: "Doslo je do greske na serveru!"
     });
 });
 
