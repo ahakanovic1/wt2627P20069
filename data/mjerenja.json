@@ -56,10 +56,10 @@
         "incident": false
     },
     {
-        "id": 9,
-        "energent": "struja",
-        "kolicina": 142,
-        "datum": "2026-10-03",
-        "incident": true
+        "id": 10,
+        "energent": "voda",
+        "kolicina": 19,
+        "datum": "2026-02-19",
+        "incident": false
     }
 ]

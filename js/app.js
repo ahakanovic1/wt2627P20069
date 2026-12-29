@@ -1,5 +1,5 @@
-
-const { Evidencija } = window;
+//omogucavamo koristenje oba modula u app.js
+const { Evidencija, PoziviAjax } = window;
 
 // --------------------------------------------------
 // 1. PRONALAŽENJE HTML ELEMENATA
@@ -39,6 +39,34 @@ if (
 // --------------------------------------------------
 
 const evidencija = Evidencija(tabela);
+// Simulacija identite korisnika za potrebe zakljucavanja
+function dajUserId() {
+
+    let userId = Number(
+        sessionStorage.getItem("ecotrack.userId")
+    );
+
+    // Ako korisnik jos nema validan identifikator, generisemo ga
+    if(!Number.isSafeInteger(userId) || userId <= 0) {
+
+        const vrijednosti = new Uint32Array(1);
+
+        //uzimamo random vrijednost
+        window.crypto.getRandomValues(vrijednosti);
+
+        userId = vrijednosti[0] + 1;
+
+        //postavljamo da je ecotrack.userId na userID koji smo generisali
+        sessionStorage.setItem(
+            "ecotrack.userId",
+            String(userId)
+        );
+    }
+
+    return userId;
+}
+
+const userId = dajUserId();
 const CILJ_USTEDE_PROCENAT = 25;
 const analizaEnergent = document.querySelector('[data-testid="analiza-energent"]');
 const analizaRezultat = document.querySelector('[data-testid="analiza-rezultat"]');
@@ -362,153 +390,511 @@ function posaljiDogadjajBrisanja(id) {
     tabela.dispatchEvent(dogadjaj);
 }
 
+//POMOCNA FUNKCIJA ZA CEKANJE AJAX ODGOVORA
 
+function sacekajAjax(poziv) {
+
+    return new Promise((resolve, reject) => {
+
+        const rezultat = poziv((status, odgovor) => {
+
+            resolve({
+                status,
+                odgovor
+            });
+        });
+
+        if(rezultat && typeof rezultat.catch === "function") {
+
+            rezultat.catch(reject);
+        }
+    });
+}
+
+// Prikaz gresaka koje nisu vezane za konkretno polje forme
+function prikaziGreskuZahtjeva(tekst) {
+
+    ocistiPoruke();
+
+    poruke.textContent = tekst;
+
+    poruke.classList.add("poruka-greska");
+}
+
+// Pretvaranje ISO datuma sa servera u lokalni Date objekat
+function parsirajServerskiDatum(tekst) {
+
+    if (typeof tekst !== "string") {
+
+        return null;
+    }
+
+    const dijelovi = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tekst);
+
+    if (!dijelovi) {
+
+        return null;
+    }
+
+    const [, godina, mjesec, dan] = dijelovi.map(Number);
+
+    const datum = new Date(godina, mjesec - 1, dan);
+
+    if (
+        datum.getFullYear() !== godina ||
+        datum.getMonth() !== mjesec - 1 ||
+        datum.getDate() !== dan
+    ) {
+
+        return null;
+    }
+
+    return datum;
+}
 // --------------------------------------------------
 // 9. OBRADA FORME I DEBOUNCE OD 300 ms
 // --------------------------------------------------
 
 let debounceTimer = null;
 
-forma.addEventListener("submit", function(event) {
+// Sprecava istovremeno izvrsavanje vise operacija nad mjerenjima
+let operacijaUToku = false;
 
-    // Sprečavamo standardno slanje forme
+const dugmeSubmit = forma.querySelector(
+    'button[type="submit"]'
+);
+
+
+forma.addEventListener("submit", async function (event) {
+
+    // Sprecavamo standardno slanje forme
     event.preventDefault();
 
-    // Prvi submit obrađujemo odmah; ponovljene pokušaje u kratkom nizu preskačemo.
+
+    // Prvi submit obradjujemo odmah
     const prviPokusaj = debounceTimer === null;
+
     clearTimeout(debounceTimer);
+
     debounceTimer = setTimeout(() => {
+
         debounceTimer = null;
+
     }, 300);
 
-    if (!prviPokusaj) return;
 
-        const energent = forma.elements["energent"].value;
+    // Sprecavamo visestruke zahtjeve
+    if (!prviPokusaj || operacijaUToku) {
 
-        const kolicina = forma.elements["kolicina"].valueAsNumber;
+        return;
+    }
 
-        const datumTekst = forma.elements["datum"].value;
 
-        const incident = forma.elements["incident"].checked;
+    // Preuzimamo vrijednosti iz forme
+    const energent = forma.elements["energent"].value;
 
-        // Kreiranje Date objekta u lokalnoj vremenskoj zoni
-        const datumDijelovi = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datumTekst);
-        let datum = new Date(NaN);
+    const kolicina = forma.elements["kolicina"].value;
 
-        if (datumDijelovi) {
-            const [, godina, mjesec, dan] = datumDijelovi.map(Number);
-            datum = new Date(godina, mjesec - 1, dan);
-            if (datum.getFullYear() !== godina || datum.getMonth() !== mjesec - 1 || datum.getDate() !== dan) {
-                datum = new Date(NaN);
-            }
-        }
+    const datum = forma.elements["datum"].value;
 
-        // Objekat koji šaljemo modulu
-        const novoMjerenje = {
-            energent,
-            kolicina,
-            datum,
-            incident
-        };
+    const incident = forma.elements["incident"].checked;
 
-        // Poziv metode iz Evidencija.js
-        ocistiValidaciju();
-        const rezultat = evidencija.dodajMjerenje(novoMjerenje);
 
-        // ------------------------------------------
-        // USPJEŠAN UNOS
-        // ------------------------------------------
+    // Objekat koji saljemo serveru
+    const novoMjerenje = {
 
-        if (rezultat.uspjesno === true) {
+        energent,
 
-            // Posljednji red koji je modul dodao
-            const red = tabela.tBodies[0].lastElementChild;
+        kolicina,
 
-            // Dodajemo dugme za brisanje
-            dodajDugmeZaBrisanje(red);
+        datum,
 
-            // Animiramo novi red
-            animirajNoviRed(red);
+        incident
+    };
 
-            // Uzimamo upravo dodano mjerenje
-            const id = Number(red.dataset.id);
 
-            const mjerenje = evidencija.dajMjerenja().find(
-                element => element.id === id
-            );
+    ocistiValidaciju();
 
-            // Ažuriramo kartice
-            osvjeziPrikaz();
+    operacijaUToku = true;
 
-            // Čistimo formu
-            forma.reset();
-            azurirajPrikazDatuma();
+    if (dugmeSubmit) {
 
-            // Potvrdna poruka
-            prikaziUspjeh("Mjerenje je uspješno dodano.");
+        dugmeSubmit.disabled = true;
+    }
 
-            // Šaljemo CustomEvent
-            posaljiDogadjajDodavanja(mjerenje);
-        }
+
+    let serverPotvrdio = false;
+
+
+    try {
+
+        // Saljemo zahtjev prema backendu
+        const { status, odgovor } = await sacekajAjax(
+            callback => PoziviAjax.dodajMjerenje(
+                novoMjerenje,
+                callback
+            )
+        );
+
 
         // ------------------------------------------
-        // NEUSPJEŠAN UNOS
+        // NEUSPJESNA SERVERSKA VALIDACIJA
         // ------------------------------------------
 
-        else {
+        if (
+            status === 400 &&
+            Array.isArray(odgovor?.greske)
+        ) {
 
-            // Izdvajamo poruke svih grešaka
-            // Ispisujemo svaku grešku u zasebnom redu preko textContent.
-            prikaziGreske(rezultat.greske);
+            // Prikazujemo sve greske koje je server vratio
+            prikaziGreske(odgovor.greske);
 
             // Fokusiramo prvo neispravno polje
-            const prvoPolje = rezultat.greske[0]?.polje;
+            const prvoPolje = odgovor.greske[0]?.polje;
 
             if (prvoPolje && forma.elements[prvoPolje]) {
+
                 forma.elements[prvoPolje].focus();
             }
+
+            return;
         }
 
+
+        // ------------------------------------------
+        // OSTALE GRESKE
+        // ------------------------------------------
+
+        if (status !== 200) {
+
+            prikaziGreskuZahtjeva(
+                status === 0
+                    ? "Nije moguće potvrditi da li je mjerenje sačuvano. Osvježi stranicu."
+                    : odgovor?.message || "Dodavanje mjerenja nije uspjelo."
+            );
+
+            return;
+        }
+
+
+        // ------------------------------------------
+        // USPJESAN UNOS NA SERVERU
+        // ------------------------------------------
+
+        serverPotvrdio = true;
+
+        const serverskoMjerenje = odgovor?.mjerenje;
+
+        const serverskiId = odgovor?.id;
+
+
+        // Provjeravamo strukturu serverskog odgovora
+        if (
+            !serverskoMjerenje ||
+            !Number.isSafeInteger(serverskiId) ||
+            serverskiId <= 0 ||
+            serverskoMjerenje.id !== serverskiId
+        ) {
+
+            throw new Error("Neispravan serverski odgovor.");
+        }
+
+
+        // Pretvaramo datum u format koji koristi Evidencija.js
+        const lokalnoMjerenje = {
+
+            energent: serverskoMjerenje.energent,
+
+            kolicina: serverskoMjerenje.kolicina,
+
+            datum: parsirajServerskiDatum(
+                serverskoMjerenje.datum
+            ),
+
+            incident: serverskoMjerenje.incident
+        };
+
+
+        // Lokalno dodavanje sa identifikatorom koji je server kreirao
+        const rezultat = evidencija.dodajMjerenje(
+            lokalnoMjerenje,
+            serverskiId
+        );
+
+
+        // Server je sacuvao podatke, ali lokalni prikaz nije uskladjen
+        if (!rezultat.uspjesno) {
+
+            throw new Error(
+                "Lokalna evidencija nije uskladjena sa serverom."
+            );
+        }
+
+
+        // Pronalazimo novi red prema serverskom identifikatoru
+        const red = tabela.querySelector(
+            `tbody tr[data-id="${serverskiId}"]`
+        );
+
+        if (!red) {
+
+            throw new Error("Novi red nije pronadjen.");
+        }
+
+
+        // Dodajemo dugme za brisanje
+        dodajDugmeZaBrisanje(red);
+
+
+        // Animiramo novi red
+        animirajNoviRed(red);
+
+
+        // Preuzimamo upravo dodano mjerenje
+        const mjerenje = evidencija.dajMjerenja().find(
+            element => element.id === serverskiId
+        );
+
+
+        // Azuriramo sve kartice i dodatne analize
+        osvjeziPrikaz();
+
+
+        // Cistimo formu
+        forma.reset();
+
+        azurirajPrikazDatuma();
+
+
+        // Potvrdna poruka
+        prikaziUspjeh(
+            "Mjerenje je uspješno dodano."
+        );
+
+
+        // Pokrecemo CustomEvent
+        posaljiDogadjajDodavanja(mjerenje);
+
+
+    } catch (greska) {
+
+        console.error(greska);
+
+        if (serverPotvrdio) {
+
+            // Ne zelimo da korisnik ponovo posalje vec sacuvano mjerenje
+            forma.reset();
+
+            azurirajPrikazDatuma();
+
+            prikaziGreskuZahtjeva(
+                "Server je potvrdio unos, ali prikaz nije usklađen. Osvježi stranicu."
+            );
+
+        } else {
+
+            prikaziGreskuZahtjeva(
+                "Došlo je do greške. Provjeri serversko stanje prije ponovnog unosa."
+            );
+        }
+
+
+    } finally {
+
+        // Izvrsava se bez obzira na rezultat operacije
+        operacijaUToku = false;
+
+        if (dugmeSubmit) {
+
+            dugmeSubmit.disabled = false;
+        }
+    }
+
 });
-
-
 // --------------------------------------------------
 // 10. BRISANJE MJERENJA
 // --------------------------------------------------
 
-// Koristimo delegiranje događaja na tabeli
-tabela.addEventListener("click", function(event) {
+// Koristimo delegiranje dogadjaja na tabeli
+tabela.addEventListener("click", async function (event) {
 
     const dugme = event.target.closest(".delete-button");
 
+
     // Ako klik nije bio na dugmetu za brisanje, prekidamo
-    if (!dugme) {
+    if (!dugme || dugme.disabled || operacijaUToku) {
+
         return;
     }
+
 
     // Pronalazimo red kojem dugme pripada
     const red = dugme.closest("tr");
 
     if (!red) {
+
         return;
     }
 
+
+    // Preuzimamo serverski identifikator
     const id = Number(red.dataset.id);
 
-    // Pozivamo metodu za brisanje iz Evidencija.js
-    const uspjesno = evidencija.ukloniMjerenje(id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
 
-    if (uspjesno) {
+        prikaziGreskuZahtjeva(
+            "Identifikator mjerenja nije ispravan."
+        );
 
-        // Ažuriramo kartice
+        return;
+    }
+
+
+    operacijaUToku = true;
+
+    dugme.disabled = true;
+
+
+    let imamLock = false;
+
+    let obrisanoNaServeru = false;
+
+
+    try {
+
+        // ------------------------------------------
+        // 1. ZAKLJUCAVANJE MJERENJA
+        // ------------------------------------------
+
+        const rezultatLocka = await sacekajAjax(
+            callback => PoziviAjax.zakljucajMjerenje(
+                id,
+                userId,
+                callback
+            )
+        );
+
+
+        // Ako zakljucavanje nije uspjelo, ne nastavljamo
+        if (rezultatLocka.status !== 200) {
+
+            prikaziGreskuZahtjeva(
+                rezultatLocka.odgovor?.message ||
+                "Mjerenje nije moguće zaključati."
+            );
+
+            return;
+        }
+
+
+        imamLock = true;
+
+
+        // ------------------------------------------
+        // 2. BRISANJE MJERENJA NA SERVERU
+        // ------------------------------------------
+
+        const rezultatBrisanja = await sacekajAjax(
+            callback => PoziviAjax.obrisiMjerenje(
+                id,
+                userId,
+                callback
+            )
+        );
+
+
+        // Ako server nije potvrdio brisanje, ne mijenjamo UI
+        if (rezultatBrisanja.status !== 200) {
+
+            prikaziGreskuZahtjeva(
+                rezultatBrisanja.status === 0
+                    ? "Brisanje nije potvrđeno. Osvježi stranicu i provjeri stanje."
+                    : rezultatBrisanja.odgovor?.message ||
+                      "Brisanje mjerenja nije uspjelo."
+            );
+
+            return;
+        }
+
+
+        // Server automatski otkljucava obrisano mjerenje
+        imamLock = false;
+
+        obrisanoNaServeru = true;
+
+
+        // ------------------------------------------
+        // 3. UKLANJANJE IZ LOKALNE EVIDENCIJE
+        // ------------------------------------------
+
+        const uspjesno = evidencija.ukloniMjerenje(id);
+
+
+        if (!uspjesno) {
+
+            throw new Error(
+                "Mjerenje nije pronadjeno u lokalnoj evidenciji."
+            );
+        }
+
+
+        // Azuriramo kartice
         osvjeziPrikaz();
 
-        // Šaljemo CustomEvent za brisanje
+
+        // Saljemo CustomEvent za brisanje
         posaljiDogadjajBrisanja(id);
 
-        // Poruka korisniku
-        prikaziUspjeh("Mjerenje je uspješno obrisano.");
+
+        // Poruka o uspjesnom brisanju
+        prikaziUspjeh(
+            "Mjerenje je uspješno obrisano."
+        );
+
+
+    } catch (greska) {
+
+        console.error(greska);
+
+        prikaziGreskuZahtjeva(
+            obrisanoNaServeru
+                ? "Mjerenje je obrisano na serveru. Osvježi stranicu radi sinhronizacije."
+                : "Došlo je do greške. Provjeri stanje mjerenja."
+        );
+
+
+    } finally {
+
+        // Ako smo zakljucali mjerenje, ali brisanje nije potvrdjeno,
+        // pokusavamo osloboditi lock
+        if (imamLock) {
+
+            try {
+
+                await sacekajAjax(
+                    callback => PoziviAjax.otkljucajMjerenje(
+                        id,
+                        userId,
+                        callback
+                    )
+                );
+
+            } catch (greska) {
+
+                console.error(
+                    "Otkljucavanje nije uspjelo:",
+                    greska
+                );
+            }
+        }
+
+
+        // Omogucavamo naredne korisnicke operacije
+        operacijaUToku = false;
+
+        dugme.disabled = false;
     }
+
 });
 
 

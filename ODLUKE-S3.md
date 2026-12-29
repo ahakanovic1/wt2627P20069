@@ -98,3 +98,15 @@ Svih šest javnih metoda koristi gotovo identičnu logiku:
 3. Slanje zahtjeva.
 4. Čitanje odgovora.
 5. Pozivanje callback funkcije.
+
+FORMA/DUGME -> app.js <-> PoziviAjax <-> REST API + JSON -> Evidencija.js -> UI
+
+Zašto sessionStorage, a ne localStorage?
+
+Svojstvo	                                    sessionStorage	    localStorage
+Podaci      ostaju nakon osvježavanja	             Da	                Da
+Podaci      ostaju nakon zatvaranja kartice	        Uobičajeno ne	    Da
+Različiti identiteti u nezavisno otvorenim tabovima	    Da	        Ne automatski
+Pogodno za simulaciju više korisnika	                Da	        Manje pogodno
+
+Ovim možemo simulirati dva korisnika koji pokušavaju brisati isto mjerenje.
